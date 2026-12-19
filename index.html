@@ -40,6 +40,8 @@ nav a{display:inline-flex;gap:6px;align-items:center}
 .pw{position:relative;display:block}
 .pw img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;opacity:0;transition:opacity .3s;z-index:1;background:var(--card)}
 .pw.hasimg img.real{opacity:1}
+.bar{position:absolute;left:8px;right:8px;bottom:8px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);z-index:2;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.left{display:block;color:var(--sup);font-size:13px}
 .free{z-index:2}
 .dl dl dd svg.ic{width:16px;height:16px}
 nav{display:flex;gap:4px;flex-wrap:wrap}
@@ -159,6 +161,13 @@ footer p{margin:0 0 8px}
       <div class="dots" id="heroDots"></div>
     </div>
     <div class="pst" id="heroPst"></div>
+  </div>
+</section>
+
+<section class="band" id="cont" hidden>
+  <div class="wrap">
+    <div class="head"><div><h2>Продолжить просмотр</h2><p>Фильмы, которые вы начали смотреть. Хранится в этом браузере.</p></div></div>
+    <div class="row" id="contRow"></div>
   </div>
 </section>
 
@@ -642,6 +651,9 @@ const byId=Object.fromEntries(items.map(x=>[x.id,x]));
 const LS="ekran-v1";/* ключ не меняем, чтобы сохранённое не пропало */
 let st={fav:[],like:[],dis:[],seen:[],pick:[]};
 try{const o=JSON.parse(localStorage.getItem(LS)||"{}");for(const k in st)if(Array.isArray(o&&o[k]))st[k]=o[k].filter(v=>typeof v==="string")}catch(e){}
+const PRK="ko-progress-v1";let prog={};try{const o=JSON.parse(localStorage.getItem(PRK)||"{}");if(o&&typeof o==="object")prog=o}catch(e){}
+const saveProg=()=>{try{localStorage.setItem(PRK,JSON.stringify(prog))}catch(e){}};
+const fmt=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),c=t%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(c).padStart(2,"0")};
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
 let ui={tab:"all",g:"",d:"",a:"",s:"pop",q:""};
 
@@ -690,7 +702,7 @@ function art(x,W,H,withTitle){
 
 // ===== карточки =====
 const sub=x=>`${T1[x.t]} · ${x.year}`;
-const card=(x,why)=>`<button class="card" data-id="${x.id}"><span class="pw" data-p="${x.id}">${art(x,200,300)}${x.w?`<span class="free">${ic("play")}${lang(x)==="ru"?"Бесплатно · RU":"Бесплатно"}</span>`:""}</span><b>${esc(x.title)}</b><small>${sub(x)}</small>${why?`<span class="why">${esc(why)}</span>`:""}</button>`;
+const card=(x,why)=>`<button class="card" data-id="${x.id}"><span class="pw" data-p="${x.id}">${art(x,200,300)}${prog[x.id]&&prog[x.id].d?`<span class="bar"><i style="width:${Math.min(100,Math.round(prog[x.id].t/prog[x.id].d*100))}%"></i></span>`:""}${x.w?`<span class="free">${ic("play")}${lang(x)==="ru"?"Бесплатно · RU":"Бесплатно"}</span>`:""}</span><b>${esc(x.title)}</b><small>${sub(x)}</small>${why?`<span class="why">${esc(why)}</span>`:""}</button>`;
 
 // ===== главный экран =====
 const heroIds=["m48","m49","m7","m33","m12","m26","m47"];let hi=0,heroTimer;
@@ -806,7 +818,7 @@ function drawDlg(x){
   <h3>${esc(x.title)}</h3>${x.orig!==x.title?`<p class="orig">${esc(x.orig)}</p>`:""}
   ${x.w?`<div id="pl"></div>`:""}<p>${esc(x.plot)}</p>
   <dl>${x.heroes&&x.heroes.length?`<dt>Главные герои</dt><dd>${esc(x.heroes.join(", "))}</dd>`:""}<dt>Длительность</dt><dd>${esc(x.dur)}</dd><dt>Жанр</dt><dd>${esc(x.g.join(", "))}</dd>${x.country?`<dt>Страна</dt><dd>${esc(x.country)}</dd>`:""}${x.dir?`<dt>${x.t==="f"||x.t==="c"?"Режиссёр":"Создатели"}</dt><dd>${esc(x.dir)}</dd>`:""}${x.cast?`<dt>Актёры</dt><dd>${esc(x.cast)}</dd>`:""}</dl>
-  <div class="acts">${x.w?`<button class="btn" data-act="watch" data-id="${x.id}">${ic("play")}Смотреть фильм</button>`:`<a class="btn" href="${trailer(x)}" target="_blank" rel="noopener">${ic("clap")}Трейлер</a>`}
+  <div class="acts">${x.w?`<button class="btn" data-act="watch" data-id="${x.id}">${ic("play")}${prog[x.id]&&prog[x.id].t>30?"Продолжить с "+fmt(prog[x.id].t):"Смотреть фильм"}</button>`:`<a class="btn" href="${trailer(x)}" target="_blank" rel="noopener">${ic("clap")}Трейлер</a>`}
   <button class="btn g ${F?"on":""}" data-act="fav" data-id="${x.id}" aria-pressed="${F}">${ic("mark")}${F?"На полке":"На полку"}</button>
   <button class="btn g ${L?"on":""}" data-act="like" data-id="${x.id}" aria-pressed="${L}">${ic("up")}Нравится</button>
   <button class="btn g ${N?"on":""}" data-act="dis" data-id="${x.id}" aria-pressed="${N}">${ic("up",' style="transform:rotate(180deg)"')}Не моё</button></div>
@@ -821,11 +833,32 @@ const vid=x=>x.w.replace(/^yt:/,"");
 const pageUrl=x=>isYT(x)?"https://www.youtube.com/watch?v="+encodeURIComponent(vid(x)):"https://archive.org/details/"+encodeURIComponent(x.w);
 const embedUrl=x=>isYT(x)?"https://www.youtube-nocookie.com/embed/"+encodeURIComponent(vid(x))+"?rel=0&autoplay=1&playsinline=1&iv_load_policy=3&hl=ru&cc_load_policy=0":"https://archive.org/embed/"+encodeURIComponent(x.w)+"?autoplay=1";
 const canEmbed=/github\.io$/.test(location.hostname);
+let ytApi=null,ytTimer=0,ytPlayer=null,curW=null;
+const loadYT=()=>ytApi||(ytApi=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=()=>res();const sc=document.createElement("script");sc.src="https://www.youtube.com/iframe_api";sc.onerror=rej;document.head.appendChild(sc)}));
+function stopTrack(){clearInterval(ytTimer);ytTimer=0;try{ytPlayer&&ytPlayer.destroy()}catch(e){}ytPlayer=null}
+function mark(x,t,d){prog[x.id]={t:t||0,d:d||0,at:Date.now()};if(d&&t>d-90)delete prog[x.id];saveProg()}
 function watch(x){
-  const el=$("pl");if(!el)return;
+  const el=$("pl");if(!el)return;curW=x;
   const url=pageUrl(x);
-  if(canEmbed){setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<iframe class="player" src="${embedUrl(x)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" title="${esc(x.title)}"></iframe>`}
+  if(canEmbed){
+    setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);
+    const p0=prog[x.id],from=p0&&p0.t>30?Math.floor(p0.t-5):0;
+    if(isYT(x)){
+      stopTrack();el.innerHTML=`<div class="player"><div id="ytp"></div></div>`;
+      const fallback=()=>{el.innerHTML=`<iframe class="player" src="${embedUrl(x)}&start=${from}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" title="${esc(x.title)}"></iframe>`;if(!prog[x.id])mark(x,0,0)};
+      loadYT().then(()=>{
+        ytPlayer=new YT.Player("ytp",{host:"https://www.youtube-nocookie.com",videoId:vid(x),width:"100%",height:"100%",playerVars:{start:from,autoplay:1,playsinline:1,rel:0,hl:"ru",iv_load_policy:3},
+          events:{onReady:e=>{try{e.target.playVideo()}catch(_){}},onStateChange:e=>{if(e.data===0){delete prog[x.id];saveProg();renderCont()}}}});
+        ytTimer=setInterval(()=>{try{const t=ytPlayer.getCurrentTime(),d=ytPlayer.getDuration();if(t>0)mark(x,t,d)}catch(e){}},5000);
+      }).catch(fallback);
+    }else{el.innerHTML=`<iframe class="player" src="${embedUrl(x)}" allow="autoplay; fullscreen" title="${esc(x.title)}"></iframe>`;if(!prog[x.id])mark(x,0,0)}
+  }
   else{el.scrollIntoView&&setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<div class="note">В этом предпросмотре встроенный плеер не работает. Когда сайт будет в интернете, фильм пойдёт прямо здесь. А пока: <a class="btn" style="margin-top:8px" href="${url}" target="_blank" rel="noopener">${ic("ext")}Открыть фильм</a></div>`}
+}
+function renderCont(){
+  const L=Object.entries(prog).filter(([id])=>byId[id]).sort((a,b)=>b[1].at-a[1].at).slice(0,20);
+  $("cont").hidden=!L.length;
+  $("contRow").innerHTML=L.map(([id,p])=>{const x=byId[id];return card(x,p.d?"Осталось "+Math.max(1,Math.round((p.d-p.t)/60))+" мин":"Вы начали смотреть")}).join("");
 }
 
 // ===== настоящие постеры (Википедия; для видео с YouTube — кадр с официального канала) =====
@@ -886,6 +919,7 @@ document.addEventListener("click",e=>{
   if(t.id==="dx")$("dlg").close();
 });
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
+$("dlg").addEventListener("close",()=>{try{if(ytPlayer){const t=ytPlayer.getCurrentTime(),d=ytPlayer.getDuration();if(curW&&t>0)mark(curW,t,d)}}catch(e){}stopTrack();$("dbody").innerHTML="";renderCont()});
 $("q").addEventListener("input",()=>{suggest();snap()});
 $("q").addEventListener("keydown",e=>{
   const bs=[...$("sug").querySelectorAll("button")];
@@ -905,7 +939,7 @@ function start(d){
   hero(0);autoHero();
   $("freeRow").innerHTML=items.filter(x=>x.w).sort((a,b)=>(lang(b)==="ru")-(lang(a)==="ru")||b.pop-a.pop).slice(0,24).map(x=>card(x)).join("")+`<button class="btn g" style="align-self:center;flex:none" data-tab="free" id="allFree">Все бесплатные (${items.filter(x=>x.w).length})</button>`;
   $("popRow").innerHTML=[...items].filter(x=>!x.w&&x.year>=2025).sort((a,b)=>b.pop-a.pop).slice(0,14).map(x=>card(x)).join("");
-  renderTabs();renderGrid();renderRecs();renderMine();
+  renderTabs();renderGrid();renderRecs();renderMine();renderCont();
   $("qx").style.display=ui.q?"block":"none";
 }
 window.claude?.hot?.snapshot?.(()=>({ui}));
