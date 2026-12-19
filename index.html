@@ -940,7 +940,7 @@ const pmo=new MutationObserver(()=>scanP());pmo.observe(document.body,{childList
 // ===== аккаунты (Firebase: вход через Google или почту, данные в Firestore) =====
 // Вставьте сюда настройки своего проекта Firebase (это не секрет, их можно показывать).
 // ID веб-клиента Google (Firebase → Authentication → Google → Web SDK configuration). Нужен для входа через Google в Firefox/Safari.
-const GOOGLE_CLIENT_ID=null;
+const GOOGLE_CLIENT_ID="442461525966-1hstjo5bg83sanjvpbelm83c78642hcg.apps.googleusercontent.com";
 const FIREBASE_CONFIG={apiKey:"AIzaSyCEWc3EUO7vlBJ52496HAeuhSXqQIhBiMc",authDomain:"kinoostrov.firebaseapp.com",projectId:"kinoostrov",storageBucket:"kinoostrov.firebasestorage.app",messagingSenderId:"442461525966",appId:"1:442461525966:web:4fcdc5c4fadf1642463d9f"};
 let fb=null,user=null,pushT=0,pulling=false;
 function cloudPush(){try{if(!user||!fb||pulling)return}catch(e){return}clearTimeout(pushT);pushT=setTimeout(()=>{fb.db.collection("users").doc(user.uid).set({st,prog,at:Date.now()}).catch(()=>{})},1500)}
