@@ -1058,14 +1058,14 @@ let gsiP=null;
 function initGSI(){
   if(!GOOGLE_CLIENT_ID||user)return;
   gsiP=gsiP||loadJS("https://accounts.google.com/gsi/client").then(()=>{
-    google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,ux_mode:"popup",use_fedcm_for_button:true,callback:async resp=>{
+    google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,ux_mode:"popup",callback:async resp=>{
       amsg("Вхожу…");
       try{await initFB();const r=await fb.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(resp.credential));$("auth").close();toastIn(r.user)}catch(e){amsg(errRu(e))}
     }});
   });
   gsiP.then(()=>{const box=$("gsiBtn");if(box.dataset.done)return;box.dataset.done=1;
-    google.accounts.id.renderButton(box,{theme:"outline",size:"large",shape:"pill",text:"signin_with",locale:"ru",width:Math.min(400,box.clientWidth||300)});
-    box.style.display="flex";box.style.justifyContent="center";$("aGoogle").hidden=true;
+    box.style.display="flex";box.style.justifyContent="center";$("aGoogle").style.display="none";
+    google.accounts.id.renderButton(box,{type:"standard",theme:"filled_black",size:"large",shape:"pill",text:"signin_with",logo_alignment:"center",locale:"ru",width:Math.max(220,Math.min(400,box.clientWidth||300))});
   }).catch(()=>{gsiP=null});
 }
 async function openAuth(){
