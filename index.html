@@ -979,17 +979,20 @@ function worldSearch(q,have){
 const keepWorld=id=>{const x=byId[id];if(!x||!x.wd)return;const {id:_i,...r}=x;WORLD[id]={id,...r};const k=Object.keys(WORLD);if(k.length>300)delete WORLD[k[0]];try{localStorage.setItem(WK,JSON.stringify(WORLD))}catch(e){}};
 
 // ===== настоящие постеры (Википедия; для видео с YouTube — кадр с официального канала) =====
-const PK="ko-posters-v1";let PC={};try{PC=JSON.parse(localStorage.getItem(PK)||"{}")||{}}catch(e){PC={}}
+const PK="ko-posters-v2";let PC={};try{localStorage.removeItem("ko-posters-v1");PC=JSON.parse(localStorage.getItem(PK)||"{}")||{};const now=Date.now();for(const k in PC)if(PC[k]===""||(typeof PC[k]==="number"&&now-PC[k]>2*864e5))delete PC[k]}catch(e){PC={}}
 const savePC=()=>{try{localStorage.setItem(PK,JSON.stringify(PC))}catch(e){}};
 const isLat=s=>/^[\x20-\x7E\u00C0-\u024F’·–—]+$/.test(s);
+const ruC=x=>{const T=x.title.replace(/ \(\d{4}\)$/,""),k={f:"фильм",c:"мультфильм",s:"телесериал",a:"мультсериал"}[x.t];return{w:"ru",t:[`${T} (${k}, ${x.year})`,`${T} (${k})`,`${T} (${x.t==="a"?"телесериал":k})`,T]}};
+const altTried=new Set();
 function cands(x){
+  if(altTried.has(x.id))return ruC(x);
   if(isLat(x.orig)){const O=x.orig;return{w:"en",t:(x.t==="s"||x.t==="a")?[`${O} (TV series)`,`${O} (${x.year} TV series)`,O]:[`${O} (${x.year} film)`,`${O} (film)`,O]}}
   const T=x.title.replace(/ \(\d{4}\)$/,""),k={f:"фильм",c:"мультфильм",s:"телесериал",a:"мультсериал"}[x.t];
   return{w:"ru",t:[`${T} (${k}, ${x.year})`,`${T} (${k})`,T]};
 }
 const ytThumb=x=>x.w&&x.w.startsWith("yt:")?"https://i.ytimg.com/vi/"+encodeURIComponent(x.w.slice(3))+"/hqdefault.jpg":"";
 function applyP(id){
-  const url=PC[id];if(!url)return;
+  const url=PC[id];if(!url||typeof url!=="string")return;
   document.querySelectorAll(`.pw[data-p="${id}"]`).forEach(pw=>{
     if(pw.querySelector("img.real"))return;
     const img=new Image();img.className="real";img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";
@@ -1008,7 +1011,7 @@ async function flushP(){
       let q;try{const r=await fetch(u);if(!r.ok)throw 0;q=(await r.json()).query||{}}catch(e){ids.forEach(i=>{const y=ytThumb(byId[i]);if(y){PC[i]=y;applyP(i)}});continue}
       const nm={},rd={},pg={};(q.normalized||[]).forEach(n=>nm[n.from]=n.to);(q.redirects||[]).forEach(n=>rd[n.from]=n.to);
       Object.values(q.pages||{}).forEach(p=>{if(!("missing" in p)&&!(p.pageprops&&"disambiguation" in p.pageprops)&&p.thumbnail)pg[p.title]=p.thumbnail.source});
-      ids.forEach(i=>{let url="";for(const c of cands(byId[i]).t){let t=nm[c]||c;t=rd[t]||t;if(pg[t]){url=pg[t];break}}PC[i]=url||ytThumb(byId[i]);applyP(i)});
+      ids.forEach(i=>{const x=byId[i];let url="";for(const c of cands(x).t){let t=nm[c]||c;t=rd[t]||t;if(pg[t]){url=pg[t];break}}if(!url&&w==="en"&&!altTried.has(i)){altTried.add(i);pq.ru.add(i);return}PC[i]=url||ytThumb(x)||Date.now();applyP(i)});
       savePC();
     }
   }}finally{busy=0}
