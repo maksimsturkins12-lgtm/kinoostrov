@@ -795,11 +795,11 @@ const genres=[...new Set(items.flatMap(x=>x.g))].sort((a,b)=>a.localeCompare(b,"
 $("fg").innerHTML=`<option value="">Все жанры</option>`+genres.map(g=>`<option>${g}</option>`).join("");
 $("fd").innerHTML=`<option value="">Все годы</option>`+[[2020,"2020-е"],[2010,"2010-е"],[2000,"2000-е"],[1990,"1990-е"],[1900,"До 1990"]].map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
 $("fa").innerHTML=`<option value="">Любой возраст</option><option value="0">Для малышей 0+</option><option value="6">Детям 6+</option><option value="12">Подросткам 12+</option><option value="16">До 16+</option>`;
-function renderTabs(){$("tabs").innerHTML=[["all","Всё"],...Object.entries(T),["free","Можно смотреть"]].map(([k,l])=>`<button class="${ui.tab===k?"on":""}" aria-pressed="${ui.tab===k}" data-tab="${k}">${l}</button>`).join("")}
+function renderTabs(){$("tabs").innerHTML=[["all","Всё"],...Object.entries(T),["free","Можно смотреть"],["soon","Пока нельзя посмотреть"]].map(([k,l])=>`<button class="${ui.tab===k?"on":""}" aria-pressed="${ui.tab===k}" data-tab="${k}">${l}</button>`).join("")}
 let shown=[];
 function renderGrid(){
   let L=ui.q.trim()?search(ui.q).list:[...items];
-  if(ui.tab==="free")L=L.filter(x=>x.w);else if(ui.tab!=="all")L=L.filter(x=>x.t===ui.tab);
+  if(ui.tab==="free")L=L.filter(x=>x.w);else if(ui.tab==="soon")L=L.filter(x=>!x.w);else if(ui.tab!=="all")L=L.filter(x=>x.t===ui.tab);
   if(ui.g)L=L.filter(x=>x.g.includes(ui.g));
   if(ui.d){const d=+ui.d;L=L.filter(x=>d===1900?x.year<1990:x.year>=d&&x.year<d+10)}
   if(ui.a!=="")L=L.filter(x=>x.age<=+ui.a);
