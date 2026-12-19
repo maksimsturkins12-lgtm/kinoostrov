@@ -987,8 +987,7 @@ $("aGoogle").addEventListener("click",async()=>{amsg("");
   if(!fb){try{await initFB()}catch(e){amsg("Не удалось загрузить вход. Проверьте интернет.");return}}
   const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});
   try{const r=await fb.auth.signInWithPopup(pr);$("auth").close();toastIn(r.user)}
-  catch(e){if(e.code==="auth/popup-blocked")amsg("Браузер не дал открыть окно Google. Нажмите кнопку ещё раз или разрешите всплывающие окна для этого сайта. Можно также войти по почте.");
-    else if(e.code==="auth/operation-not-supported-in-this-environment"){fb.auth.signInWithRedirect(pr)}
+  catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){amsg("Открываю страницу Google…");fb.auth.signInWithRedirect(pr)}
     else amsg(errRu(e))}});
 $("aForm").addEventListener("submit",async e=>{e.preventDefault();if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.signInWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";$("auth").close()}catch(er){amsg(errRu(er))}});
 $("aReg").addEventListener("click",async()=>{if(!$("aForm").reportValidity())return;if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.createUserWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";amsg("Готово! Аккаунт создан, вы вошли.");drawAcct()}catch(er){amsg(errRu(er))}});
