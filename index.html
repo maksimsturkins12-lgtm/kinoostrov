@@ -37,7 +37,10 @@ nav a{display:inline-flex;gap:6px;align-items:center}
 .player{aspect-ratio:16/9;width:100%;border:0;border-radius:12px;background:#000;margin:12px 0;display:block}
 .free{position:absolute;left:8px;top:8px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;border-radius:12px;padding:2px 8px;display:flex;gap:4px;align-items:center}
 .free svg.ic{width:12px;height:12px;fill:#fff;stroke:none}
-.pw{position:relative}
+.pw{position:relative;display:block}
+.pw img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;opacity:0;transition:opacity .3s;z-index:1;background:var(--card)}
+.pw.hasimg img.real{opacity:1}
+.free{z-index:2}
 .dl dl dd svg.ic{width:16px;height:16px}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{color:var(--mute);text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600}
@@ -221,7 +224,7 @@ footer p{margin:0 0 8px}
       <p>Смотреть прямо здесь можно только фильмы из раздела «Смотреть бесплатно»: их выложили сами правообладатели на официальных каналах YouTube, или они в общественном достоянии и под свободной лицензией (Internet Archive). Для остальных нужны права, поэтому у них есть трейлер и ссылка на JustWatch, где видно, в каком легальном сервисе фильм идёт в вашей стране.</p>
     </div>
     <div>
-      <p>Афиши нарисованы сайтом автоматически, это не официальные постеры.</p>
+      <p>Постеры загружаются из Википедии, кадры бесплатных фильмов — с официальных каналов студий. Если постера нет, сайт рисует свою афишу.</p>
       <p>Описания написаны своими словами и проверены по Википедии и Кинопоиску.</p>
     </div>
   </div>
@@ -687,14 +690,14 @@ function art(x,W,H,withTitle){
 
 // ===== карточки =====
 const sub=x=>`${T1[x.t]} · ${x.year}`;
-const card=(x,why)=>`<button class="card" data-id="${x.id}"><span class="pw">${art(x,200,300)}${x.w?`<span class="free">${ic("play")}${lang(x)==="ru"?"Бесплатно · RU":"Бесплатно"}</span>`:""}</span><b>${esc(x.title)}</b><small>${sub(x)}</small>${why?`<span class="why">${esc(why)}</span>`:""}</button>`;
+const card=(x,why)=>`<button class="card" data-id="${x.id}"><span class="pw" data-p="${x.id}">${art(x,200,300)}${x.w?`<span class="free">${ic("play")}${lang(x)==="ru"?"Бесплатно · RU":"Бесплатно"}</span>`:""}</span><b>${esc(x.title)}</b><small>${sub(x)}</small>${why?`<span class="why">${esc(why)}</span>`:""}</button>`;
 
 // ===== главный экран =====
 const heroIds=["m48","m49","m7","m33","m12","m26","m47"];let hi=0,heroTimer;
 function hero(i){
   hi=i;const x=byId[heroIds[i]];
   $("heroBg").innerHTML=art(x,400,300,false).replace("<svg",'<svg preserveAspectRatio="xMidYMid slice"');
-  $("heroPst").innerHTML=art(x,200,300);
+  $("heroPst").innerHTML=`<span class="pw" data-p="${x.id}">${art(x,200,300)}</span>`;
   $("heroTitle").textContent=x.title;
   $("heroDesc").textContent=x.desc;
   $("heroMeta").innerHTML=[T1[x.t],x.year,x.g.slice(0,2).join(", "),x.age+"+"].map(v=>`<span>${esc(v)}</span>`).join("");
@@ -798,7 +801,7 @@ function open(id){
 }
 function drawDlg(x){
   const L=st.like.includes(x.id),F=st.fav.includes(x.id),N=st.dis.includes(x.id);
-  $("dbody").innerHTML=`<div class="dl"><div>${art(x,200,300)}</div><div>
+  $("dbody").innerHTML=`<div class="dl"><div><span class="pw" data-p="${x.id}">${art(x,200,300)}</span></div><div>
   <div class="meta"><span>${T1[x.t]}</span><span>${x.year}</span><span>${x.age}+</span><span>${esc(x.dur)}</span></div>
   <h3>${esc(x.title)}</h3>${x.orig!==x.title?`<p class="orig">${esc(x.orig)}</p>`:""}
   ${x.w?`<div id="pl"></div>`:""}<p>${esc(x.plot)}</p>
@@ -824,6 +827,45 @@ function watch(x){
   if(canEmbed){setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<iframe class="player" src="${embedUrl(x)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" title="${esc(x.title)}"></iframe>`}
   else{el.scrollIntoView&&setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<div class="note">В этом предпросмотре встроенный плеер не работает. Когда сайт будет в интернете, фильм пойдёт прямо здесь. А пока: <a class="btn" style="margin-top:8px" href="${url}" target="_blank" rel="noopener">${ic("ext")}Открыть фильм</a></div>`}
 }
+
+// ===== настоящие постеры (Википедия; для видео с YouTube — кадр с официального канала) =====
+const PK="ko-posters-v1";let PC={};try{PC=JSON.parse(localStorage.getItem(PK)||"{}")||{}}catch(e){PC={}}
+const savePC=()=>{try{localStorage.setItem(PK,JSON.stringify(PC))}catch(e){}};
+const isLat=s=>/^[\x20-\x7E\u00C0-\u024F’·–—]+$/.test(s);
+function cands(x){
+  if(isLat(x.orig)){const O=x.orig;return{w:"en",t:(x.t==="s"||x.t==="a")?[`${O} (TV series)`,`${O} (${x.year} TV series)`,O]:[`${O} (${x.year} film)`,`${O} (film)`,O]}}
+  const T=x.title.replace(/ \(\d{4}\)$/,""),k={f:"фильм",c:"мультфильм",s:"телесериал",a:"мультсериал"}[x.t];
+  return{w:"ru",t:[`${T} (${k}, ${x.year})`,`${T} (${k})`,T]};
+}
+const ytThumb=x=>x.w&&x.w.startsWith("yt:")?"https://i.ytimg.com/vi/"+encodeURIComponent(x.w.slice(3))+"/hqdefault.jpg":"";
+function applyP(id){
+  const url=PC[id];if(!url)return;
+  document.querySelectorAll(`.pw[data-p="${id}"]`).forEach(pw=>{
+    if(pw.querySelector("img.real"))return;
+    const img=new Image();img.className="real";img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";
+    img.onload=()=>pw.classList.add("hasimg");img.onerror=()=>img.remove();img.src=url;pw.prepend(img);
+  });
+}
+const pq={en:new Set(),ru:new Set()};let pqT=0,busy=0;
+function want(id){if(id in PC){applyP(id);return}const x=byId[id];if(!x)return;pq[cands(x).w].add(id);clearTimeout(pqT);pqT=setTimeout(flushP,150)}
+async function flushP(){
+  if(busy)return;busy=1;
+  try{for(const w of ["en","ru"]){
+    while(pq[w].size){
+      const ids=[...pq[w]].slice(0,15);ids.forEach(i=>pq[w].delete(i));
+      const titles=[...new Set(ids.flatMap(i=>cands(byId[i]).t))];
+      const u=`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages|pageprops&ppprop=disambiguation&piprop=thumbnail&pithumbsize=400&pilicense=any&redirects=1&titles=`+encodeURIComponent(titles.join("|"));
+      let q;try{const r=await fetch(u);if(!r.ok)throw 0;q=(await r.json()).query||{}}catch(e){ids.forEach(i=>{const y=ytThumb(byId[i]);if(y){PC[i]=y;applyP(i)}});continue}
+      const nm={},rd={},pg={};(q.normalized||[]).forEach(n=>nm[n.from]=n.to);(q.redirects||[]).forEach(n=>rd[n.from]=n.to);
+      Object.values(q.pages||{}).forEach(p=>{if(!("missing" in p)&&!(p.pageprops&&"disambiguation" in p.pageprops)&&p.thumbnail)pg[p.title]=p.thumbnail.source});
+      ids.forEach(i=>{let url="";for(const c of cands(byId[i]).t){let t=nm[c]||c;t=rd[t]||t;if(pg[t]){url=pg[t];break}}PC[i]=url||ytThumb(byId[i]);applyP(i)});
+      savePC();
+    }
+  }}finally{busy=0}
+}
+const pio="IntersectionObserver" in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){pio.unobserve(e.target);want(e.target.dataset.p)}}),{rootMargin:"300px"}):null;
+const scanP=()=>document.querySelectorAll(".pw[data-p]:not([data-o])").forEach(pw=>{pw.dataset.o=1;if(PC[pw.dataset.p])applyP(pw.dataset.p);else if(pio)pio.observe(pw);else want(pw.dataset.p)});
+const pmo=new MutationObserver(()=>scanP());pmo.observe(document.body,{childList:true,subtree:true});
 // ===== события =====
 const keyOf=t=>["tab","g","h","act"].map(k=>t.dataset[k]!==undefined?`[data-${k}="${t.dataset[k]}"]`:"").join("")+(t.dataset.act?`[data-id="${t.dataset.id}"]`:"");
 document.addEventListener("click",e=>{
