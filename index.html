@@ -1072,18 +1072,28 @@ async function openAuth(){
   amsg("");drawAcct();$("auth").showModal();
   if(!FIREBASE_CONFIG){amsg("Вход скоро заработает: база для аккаунтов ещё подключается.");return}
   try{await initFB()}catch(e){amsg("Не удалось загрузить вход. Проверьте интернет.")}
-  initGSI();
 }
 $("acct").addEventListener("click",openAuth);
 $("ax").addEventListener("click",()=>$("auth").close());
 $("auth").addEventListener("click",e=>{if(e.target===$("auth"))$("auth").close()});
-$("aGoogle").addEventListener("click",async()=>{amsg("");
-  // окно Google открываем сразу по нажатию, иначе Firefox/Safari его блокируют
-  if(!fb){try{await initFB()}catch(e){amsg("Не удалось загрузить вход. Проверьте интернет.");return}}
-  const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});
-  try{const r=await fb.auth.signInWithPopup(pr);$("auth").close();toastIn(r.user)}
-  catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){amsg("Открываю страницу Google…");fb.auth.signInWithRedirect(pr)}
-    else amsg(errRu(e))}});
+// Вход через Google переходом на страницу Google и обратно (без всплывающих окон и чужих cookie — работает и в Firefox)
+const gRedirect=()=>location.origin+location.pathname.replace(/index\.html$/,"");
+$("aGoogle").addEventListener("click",()=>{
+  amsg("Открываю страницу Google…");
+  const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+  const state=rnd(),nonce=rnd();try{sessionStorage.setItem("ko-g",JSON.stringify({state,nonce}))}catch(e){}
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GOOGLE_CLIENT_ID,redirect_uri:gRedirect(),response_type:"id_token",scope:"openid email profile",nonce,state,prompt:"select_account"}));
+});
+(async()=>{
+  if(!/[#&](id_token|error)=/.test(location.hash))return;
+  const h=new URLSearchParams(location.hash.slice(1));let saved={};try{saved=JSON.parse(sessionStorage.getItem("ko-g")||"{}");sessionStorage.removeItem("ko-g")}catch(e){}
+  history.replaceState(null,"",location.pathname+location.search);
+  const show=t=>{$("auth").showModal();amsg(t)};
+  if(h.get("error")){show(h.get("error")==="access_denied"?"Вход через Google отменён.":"Google не пустил: "+h.get("error"));return}
+  if(!saved.state||h.get("state")!==saved.state){show("Вход не удался, попробуйте ещё раз.");return}
+  try{await initFB();const r=await fb.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(h.get("id_token")));toastIn(r.user)}
+  catch(e){show(errRu(e))}
+})();
 $("aForm").addEventListener("submit",async e=>{e.preventDefault();if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.signInWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";$("auth").close()}catch(er){amsg(errRu(er))}});
 $("aReg").addEventListener("click",async()=>{if(!$("aForm").reportValidity())return;if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.createUserWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";amsg("Готово! Аккаунт создан, вы вошли.");drawAcct()}catch(er){amsg(errRu(er))}});
 $("aForgot").addEventListener("click",async()=>{const em=$("aEmail").value.trim();if(!em){amsg("Введите почту, и мы пришлём ссылку для нового пароля.");return}if(!await initFB().catch(()=>null))return;try{await fb.auth.sendPasswordResetEmail(em);amsg("Письмо со ссылкой отправлено на "+em+".")}catch(er){amsg(errRu(er))}});
