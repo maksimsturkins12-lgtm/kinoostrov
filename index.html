@@ -965,7 +965,7 @@ async function initFB(){
   });
   return fb;
 }
-const errRu=e=>({"auth/invalid-email":"Похоже, в почте ошибка.","auth/missing-password":"Введите пароль.","auth/weak-password":"Пароль слишком короткий: нужно не меньше 6 символов.","auth/email-already-in-use":"Такая почта уже зарегистрирована. Нажмите «Войти».","auth/invalid-credential":"Неверная почта или пароль.","auth/wrong-password":"Неверный пароль.","auth/user-not-found":"Такой почты нет. Нажмите «Зарегистрироваться».","auth/too-many-requests":"Слишком много попыток. Подождите немного.","auth/popup-closed-by-user":"Окно входа закрыто.","auth/network-request-failed":"Нет связи с интернетом.","auth/operation-not-allowed":"Этот способ входа ещё не включён в настройках Firebase.","auth/unauthorized-domain":"Этот адрес сайта не добавлен в настройки входа."}[e&&e.code]||("Не получилось. Попробуйте ещё раз."+(e&&e.code?" ("+e.code+")":"")));
+const errRu=e=>({"auth/invalid-email":"Похоже, в почте ошибка.","auth/missing-password":"Введите пароль.","auth/weak-password":"Пароль слишком короткий: нужно не меньше 6 символов.","auth/email-already-in-use":"Такая почта уже зарегистрирована. Нажмите «Войти».","auth/invalid-credential":"Неверная почта или пароль.","auth/wrong-password":"Неверный пароль.","auth/user-not-found":"Такой почты нет. Нажмите «Зарегистрироваться».","auth/too-many-requests":"Слишком много попыток. Подождите немного.","auth/popup-closed-by-user":"Окно входа закрыто.","auth/cancelled-popup-request":"Окно входа уже открыто.","auth/network-request-failed":"Нет связи с интернетом.","auth/operation-not-allowed":"Этот способ входа ещё не включён в настройках Firebase.","auth/unauthorized-domain":"Этот адрес сайта не добавлен в настройки входа."}[e&&e.code]||("Не получилось. Попробуйте ещё раз."+(e&&e.code?" ("+e.code+")":"")));
 const toastIn=u=>{try{const d=document.createElement("div");d.textContent="Вы вошли: "+(u.email||u.displayName||"");d.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3ecf8e;color:#0b1a12;font-weight:700;padding:12px 18px;border-radius:14px;z-index:9999;max-width:90vw";document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}catch(e){}};
 const amsg=t=>{const m=$("aMsg");m.hidden=!t;m.textContent=t||""};
 function drawAcct(){
@@ -982,7 +982,14 @@ async function openAuth(){
 $("acct").addEventListener("click",openAuth);
 $("ax").addEventListener("click",()=>$("auth").close());
 $("auth").addEventListener("click",e=>{if(e.target===$("auth"))$("auth").close()});
-$("aGoogle").addEventListener("click",async()=>{if(!await initFB().catch(()=>null))return;amsg("");try{const r=await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());$("auth").close();toastIn(r.user)}catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){fb.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider())}else amsg(errRu(e))}});
+$("aGoogle").addEventListener("click",async()=>{amsg("");
+  // окно Google открываем сразу по нажатию, иначе Firefox/Safari его блокируют
+  if(!fb){try{await initFB()}catch(e){amsg("Не удалось загрузить вход. Проверьте интернет.");return}}
+  const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});
+  try{const r=await fb.auth.signInWithPopup(pr);$("auth").close();toastIn(r.user)}
+  catch(e){if(e.code==="auth/popup-blocked")amsg("Браузер не дал открыть окно Google. Нажмите кнопку ещё раз или разрешите всплывающие окна для этого сайта. Можно также войти по почте.");
+    else if(e.code==="auth/operation-not-supported-in-this-environment"){fb.auth.signInWithRedirect(pr)}
+    else amsg(errRu(e))}});
 $("aForm").addEventListener("submit",async e=>{e.preventDefault();if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.signInWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";$("auth").close()}catch(er){amsg(errRu(er))}});
 $("aReg").addEventListener("click",async()=>{if(!$("aForm").reportValidity())return;if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.createUserWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";amsg("Готово! Аккаунт создан, вы вошли.");drawAcct()}catch(er){amsg(errRu(er))}});
 $("aForgot").addEventListener("click",async()=>{const em=$("aEmail").value.trim();if(!em){amsg("Введите почту, и мы пришлём ссылку для нового пароля.");return}if(!await initFB().catch(()=>null))return;try{await fb.auth.sendPasswordResetEmail(em);amsg("Письмо со ссылкой отправлено на "+em+".")}catch(er){amsg(errRu(er))}});
