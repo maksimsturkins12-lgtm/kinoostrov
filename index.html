@@ -947,11 +947,11 @@ function mergeIn(r){
   st.dis=st.dis.filter(v=>!st.like.includes(v));
   if(r.prog&&typeof r.prog==="object")for(const[id,p]of Object.entries(r.prog))if(p&&(!prog[id]||(p.at||0)>(prog[id].at||0)))prog[id]=p;
 }
-const loadJS=src=>new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+const jsP={};const loadJS=src=>jsP[src]||(jsP[src]=new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=src;sc.onload=res;sc.onerror=()=>{delete jsP[src];sc.remove();rej(new Error("load "+src))};document.head.appendChild(sc)}));
 async function initFB(){
   if(fb||!FIREBASE_CONFIG)return fb;
   const v="https://www.gstatic.com/firebasejs/10.12.2/";
-  await loadJS(v+"firebase-app-compat.js");await Promise.all([loadJS(v+"firebase-auth-compat.js"),loadJS(v+"firestore-compat.js")]);
+  await loadJS(v+"firebase-app-compat.js");await Promise.all([loadJS(v+"firebase-auth-compat.js"),loadJS(v+"firebase-firestore-compat.js")]);
   firebase.initializeApp(FIREBASE_CONFIG);
   fb={auth:firebase.auth(),db:firebase.firestore()};
   fb.auth.languageCode="ru";
