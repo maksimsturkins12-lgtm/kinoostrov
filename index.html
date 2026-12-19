@@ -41,6 +41,7 @@ nav a{display:inline-flex;gap:6px;align-items:center}
 .pw img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;opacity:0;transition:opacity .3s;z-index:1;background:var(--card)}
 .pw.hasimg img.real{opacity:1}
 .acct{display:inline-flex;gap:6px;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg2);font-weight:600;max-width:200px}
+.world{margin-top:18px}.towd{border-top:1px solid var(--line)!important}input[type=search]::-webkit-search-cancel-button{display:none}.world .wh{font-size:1.1rem;margin:6px 0}.world .grid{margin-top:12px}
 .acct.on{border-color:#3ecf8e;box-shadow:0 0 0 2px #3ecf8e55}.acct .ini{display:none;width:26px;height:26px;border-radius:50%;background:#3ecf8e;color:#0b1a12;font-weight:800;place-items:center;font-size:14px}.acct.on .ini{display:grid}.acct.on .ic{display:none}
 .acct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #auth{width:min(440px,calc(100vw - 24px))}
@@ -689,6 +690,9 @@ const T1={f:"Фильм",s:"Сериал",a:"Мультсериал",c:"Муль
 const items=D.map((r,i)=>({id:"m"+i,t:r[0],title:r[1],orig:r[2],year:r[3],g:r[4],age:r[5],len:r[6],country:r[7],dir:r[8],cast:r[9],desc:r[10],m:r[11],c:r[12],pop:r[13],w:r[14]||"",...(DESC["m"+i]||{})}));
 items.forEach(x=>{x.dur=x.duration||x.len;x.plot=x.plot||x.desc});
 const byId=Object.fromEntries(items.map(x=>[x.id,x]));
+// фильмы из мировой базы (Викиданные), которые человек открывал: храним, чтобы полка и лайки их помнили
+const WK="ko-world-v1";let WORLD={};try{WORLD=JSON.parse(localStorage.getItem(WK)||"{}")||{}}catch(e){WORLD={}}
+Object.values(WORLD).forEach(x=>{if(x&&x.id&&!byId[x.id])byId[x.id]=x});
 
 // ===== сохранённое =====
 const LS="ekran-v1";/* ключ не меняем, чтобы сохранённое не пропало */
@@ -792,7 +796,7 @@ function suggest(){
   const box=$("sug");
   if(!v.trim()){box.style.display="none";renderGrid();return}
   const {list,fixed}=search(v);sugI=-1;
-  box.innerHTML=(fixed?`<p>Похоже, раскладка не та. Ищем «${esc(fixed)}»</p>`:"")+(list.length?list.slice(0,6).map(x=>`<button data-id="${x.id}">${art(x,200,300,false)}<span><b>${esc(x.title)}</b><small>${sub(x)} · ${esc(x.g.join(", "))}</small></span></button>`).join("")+(list.length>6?`<p>И ещё ${list.length-6} — все в каталоге ниже</p>`:""):`<p>Ничего не нашлось. Попробуйте другое слово, имя актёра или жанр.</p>`);
+  box.innerHTML=(fixed?`<p>Похоже, раскладка не та. Ищем «${esc(fixed)}»</p>`:"")+(list.length?list.slice(0,6).map(x=>`<button data-id="${x.id}">${art(x,200,300,false)}<span><b>${esc(x.title)}</b><small>${sub(x)} · ${esc(x.g.join(", "))}</small></span></button>`).join("")+(list.length>6?`<p>И ещё ${list.length-6} — все в каталоге ниже</p>`:""):`<p>В каталоге не нашлось.</p>`)+(v.trim().length>=2?`<button class="towd" id="toWorld" type="button"><span><b>Искать «${esc(v.trim())}» во всех фильмах мира</b><small>Фильмы, сериалы и мультфильмы из Википедии</small></span></button>`:"");
   box.style.display="block";renderGrid();
 }
 
@@ -812,7 +816,10 @@ function renderGrid(){
   if(!ui.q.trim()||ui.s!=="pop")L.sort({pop:ui.tab==="free"?(a,b)=>(lang(b)==="ru")-(lang(a)==="ru")||b.pop-a.pop:(a,b)=>b.pop-a.pop,new:(a,b)=>b.year-a.year,old:(a,b)=>a.year-b.year,az:(a,b)=>a.title.localeCompare(b.title,"ru")}[ui.s]);
   shown=L;
   $("cnt").textContent=(ui.q.trim()?`По запросу «${ui.q.trim()}»: `:"")+L.length+" "+plural(L.length,["название","названия","названий"]);
-  $("grid").innerHTML=L.length?L.map(x=>card(x)).join(""):`<div class="empty" style="grid-column:1/-1">Под такие фильтры ничего не подходит. <button class="btn g" id="reset">Сбросить фильтры</button></div>`;
+  const wq=ui.q.trim();
+  $("grid").innerHTML=(L.length?L.map(x=>card(x)).join(""):(wq?"":`<div class="empty" style="grid-column:1/-1">Под такие фильтры ничего не подходит. <button class="btn g" id="reset">Сбросить фильтры</button></div>`))
+    +(wq.length>=2&&ui.tab!=="free"?`<div id="world" class="world" style="grid-column:1/-1"></div>`:"");
+  if(wq.length>=2&&ui.tab!=="free")worldSearch(wq,new Set(L.map(x=>norm(x.orig)+"|"+x.year)));
 }
 const plural=(n,f)=>f[n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?1:2];
 
@@ -850,17 +857,17 @@ function renderMine(){
 // ===== окно фильма =====
 const toggle=(arr,id)=>{const i=arr.indexOf(id);i>=0?arr.splice(i,1):arr.push(id)};
 function open(id){
-  const x=byId[id];if(!x)return;
+  const x=byId[id];if(!x)return;keepWorld(id);
   if(!st.seen.includes(id)){st.seen.push(id);if(st.seen.length>40)st.seen.shift();save()}
   drawDlg(x);const d=$("dlg");d.setAttribute("aria-label",x.title);setTimeout(()=>{if(!d.contains(document.activeElement))$("dx").focus()},0);if(!d.open)d.showModal();d.scrollTop=0;$("sug").style.display="none";
 }
 function drawDlg(x){
   const L=st.like.includes(x.id),F=st.fav.includes(x.id),N=st.dis.includes(x.id);
   $("dbody").innerHTML=`<div class="dl"><div><span class="pw" data-p="${x.id}">${art(x,200,300)}</span></div><div>
-  <div class="meta"><span>${T1[x.t]}</span><span>${x.year}</span><span>${x.age}+</span><span>${esc(x.dur)}</span></div>
+  <div class="meta"><span>${T1[x.t]}</span><span>${x.year}</span>${x.age!==""&&x.age!=null?`<span>${x.age}+</span>`:""}${x.dur?`<span>${esc(x.dur)}</span>`:""}</div>
   <h3>${esc(x.title)}</h3>${x.orig!==x.title?`<p class="orig">${esc(x.orig)}</p>`:""}
   ${x.w?`<div id="pl"></div>`:""}<p>${esc(x.plot)}</p>
-  <dl>${x.heroes&&x.heroes.length?`<dt>Главные герои</dt><dd>${esc(x.heroes.join(", "))}</dd>`:""}<dt>Длительность</dt><dd>${esc(x.dur)}</dd><dt>Жанр</dt><dd>${esc(x.g.join(", "))}</dd>${x.country?`<dt>Страна</dt><dd>${esc(x.country)}</dd>`:""}${x.dir?`<dt>${x.t==="f"||x.t==="c"?"Режиссёр":"Создатели"}</dt><dd>${esc(x.dir)}</dd>`:""}${x.cast?`<dt>Актёры</dt><dd>${esc(x.cast)}</dd>`:""}</dl>
+  <dl>${x.heroes&&x.heroes.length?`<dt>Главные герои</dt><dd>${esc(x.heroes.join(", "))}</dd>`:""}${x.dur?`<dt>Длительность</dt><dd>${esc(x.dur)}</dd>`:""}${x.g.length?`<dt>Жанр</dt><dd>${esc(x.g.join(", "))}</dd>`:""}${x.country?`<dt>Страна</dt><dd>${esc(x.country)}</dd>`:""}${x.dir?`<dt>${x.t==="f"||x.t==="c"?"Режиссёр":"Создатели"}</dt><dd>${esc(x.dir)}</dd>`:""}${x.cast?`<dt>Актёры</dt><dd>${esc(x.cast)}</dd>`:""}</dl>
   <div class="acts">${x.w?`<button class="btn" data-act="watch" data-id="${x.id}">${ic("play")}${prog[x.id]&&prog[x.id].t>30?"Продолжить с "+fmt(prog[x.id].t):"Смотреть фильм"}</button>`:`<a class="btn" href="${trailer(x)}" target="_blank" rel="noopener">${ic("clap")}Трейлер</a>`}
   <button class="btn g ${F?"on":""}" data-act="fav" data-id="${x.id}" aria-pressed="${F}">${ic("mark")}${F?"На полке":"На полку"}</button>
   <button class="btn g ${L?"on":""}" data-act="like" data-id="${x.id}" aria-pressed="${L}">${ic("up")}Нравится</button>
@@ -903,6 +910,71 @@ function renderCont(){
   $("cont").hidden=!L.length;
   $("contRow").innerHTML=L.map(([id,p])=>{const x=byId[id];return card(x,p.d?"Осталось "+Math.max(1,Math.round((p.d-p.t)/60))+" мин":"Вы начали смотреть")}).join("");
 }
+
+// ===== мировая база: любой фильм, сериал или мультфильм из Викиданных =====
+const WD="https://www.wikidata.org/w/api.php?format=json&origin=*&";
+const WTYPE={Q11424:"f",Q24869:"f",Q506240:"f",Q226730:"f",Q93204:"f",Q24862:"f",Q20667187:"f",Q202866:"c",Q29168811:"c",Q17517379:"c",Q28968511:"c",Q5398426:"s",Q1259759:"s",Q526877:"s",Q15416:"s",Q63952888:"s",Q581714:"a",Q117467246:"a",Q1047299:"a"};
+const wCache={};let wSeq=0,wT=0;
+const wj=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+const cl=(e,p)=>((e.claims||{})[p]||[]).filter(c=>c.mainsnak&&c.mainsnak.datavalue).map(c=>c.mainsnak.datavalue.value);
+const lab=e=>e&&e.labels?((e.labels.ru||e.labels.en||{}).value||""):"";
+const hcol=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;const P=[["#1c2430","#5b7d99","#f0c070"],["#2a1630","#8a3d6b","#f3c6a0"],["#13261f","#3f7a5c","#e8d49a"],["#2b1c14","#9a5a32","#f2d3a2"],["#141a33","#4b5bab","#c9d4ff"],["#301414","#a83a32","#f6d6b8"]];return P[h%P.length]};
+async function wFetch(q){
+  if(wCache[q])return wCache[q];
+  const run=async lang=>(await wj(WD+"action=wbsearchentities&type=item&limit=30&language="+lang+"&uselang=ru&search="+encodeURIComponent(q))).search||[];
+  let hits=await run("ru");if(hits.length<5&&/[a-z]/i.test(q))hits=hits.concat(await run("en"));
+  const ids=[...new Set(hits.map(h=>h.id))].slice(0,40);if(!ids.length)return wCache[q]=[];
+  const E=(await wj(WD+"action=wbgetentities&props=labels|descriptions|claims|sitelinks&languages=ru|en&ids="+ids.join("|"))).entities||{};
+  const films=ids.map(id=>E[id]).filter(e=>e&&cl(e,"P31").some(v=>WTYPE[v.id]));
+  if(!films.length)return wCache[q]=[];
+  const need=new Set();films.forEach(e=>{[["P57",2],["P161",5],["P136",3],["P495",2],["P58",0]].forEach(([p,n])=>cl(e,p).slice(0,n).forEach(v=>need.add(v.id)))});
+  const L={};const nl=[...need];
+  for(let i=0;i<nl.length;i+=50){try{const r=(await wj(WD+"action=wbgetentities&props=labels&languages=ru|en&ids="+nl.slice(i,i+50).join("|"))).entities||{};Object.values(r).forEach(e=>L[e.id]=lab(e))}catch(e){}}
+  // описание и постер из русской (или английской) Википедии
+  const ru=films.filter(e=>e.sitelinks&&e.sitelinks.ruwiki).map(e=>e.sitelinks.ruwiki.title),en=films.filter(e=>!(e.sitelinks&&e.sitelinks.ruwiki)&&e.sitelinks&&e.sitelinks.enwiki).map(e=>e.sitelinks.enwiki.title);
+  const WP={};
+  for(const [w,list] of [["ru",ru],["en",en]])for(let i=0;i<list.length;i+=20){
+    try{const r=await wj(`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=4&exlimit=20&piprop=thumbnail&pithumbsize=400&pilicense=any&redirects=1&titles=`+encodeURIComponent(list.slice(i,i+20).join("|")));
+      Object.values((r.query||{}).pages||{}).forEach(p=>WP[w+":"+p.title]={x:p.extract||"",img:p.thumbnail?p.thumbnail.source:""});
+      ((r.query||{}).redirects||[]).forEach(rd=>{if(WP[w+":"+rd.to])WP[w+":"+rd.from]=WP[w+":"+rd.to]});
+    }catch(e){}
+  }
+  const out=films.map(e=>{
+    const types=cl(e,"P31").map(v=>WTYPE[v.id]).filter(Boolean);
+    let t=types.includes("a")?"a":types.includes("s")?"s":types.includes("c")?"c":"f";
+    const gs=cl(e,"P136").slice(0,3).map(v=>(L[v.id]||"").replace(/^(фильм|кинофильм)[- ]?/,"").replace(/ ?(фильм|кино)$/,"").toLowerCase()).filter(Boolean);
+    if(t==="f"&&gs.some(g=>/анимац|мульт/.test(g)))t="c";
+    const d=cl(e,"P577").map(v=>+String(v.time).slice(1,5)).filter(Boolean).sort((a,b)=>a-b)[0]||cl(e,"P580").map(v=>+String(v.time).slice(1,5))[0]||"";
+    const mins=cl(e,"P2047").map(v=>Math.round(Math.abs(+v.amount)*(/Q7727/.test(v.unit)?1:/Q25235/.test(v.unit)?60:1)))[0];
+    const wpk=e.sitelinks&&e.sitelinks.ruwiki?"ru:"+e.sitelinks.ruwiki.title:e.sitelinks&&e.sitelinks.enwiki?"en:"+e.sitelinks.enwiki.title:"",wp=WP[wpk]||{};
+    const title=(e.labels.ru||e.labels.en||{}).value||e.id,orig=(e.labels.en||e.labels.ru||{}).value||title;
+    const desc=((e.descriptions||{}).ru||(e.descriptions||{}).en||{}).value||"";
+    let plot=(wp.x||"").replace(/\s*\([^()]*\)/,"").trim();if(plot.length>700)plot=plot.slice(0,plot.lastIndexOf(".",700)+1)||plot.slice(0,700)+"…";
+    const x={id:"w"+e.id.slice(1),wd:e.id,t,title,orig,year:d,g:gs,age:"",dur:mins?(mins>=60?Math.floor(mins/60)+" ч "+(mins%60)+" мин":mins+" мин"):"",
+      country:cl(e,"P495").slice(0,2).map(v=>L[v.id]).filter(Boolean).join(", "),dir:cl(e,"P57").slice(0,2).map(v=>L[v.id]).filter(Boolean).join(", "),
+      cast:cl(e,"P161").slice(0,5).map(v=>L[v.id]).filter(Boolean).join(", "),heroes:[],plot:plot||(desc?desc[0].toUpperCase()+desc.slice(1)+".":"Описание пока не найдено."),
+      desc:desc,m:"city",c:hcol(e.id),pop:Object.keys(e.sitelinks||{}).length,w:"",img:wp.img||""};
+    if(x.img&&!PC[x.id])PC[x.id]=x.img;
+    return x;
+  }).filter(x=>x.year).sort((a,b)=>b.pop-a.pop);
+  return wCache[q]=out;
+}
+function worldSearch(q,have){
+  clearTimeout(wT);const my=++wSeq;
+  const box=()=>my===wSeq?$("world"):null;
+  const b0=box();if(b0)b0.innerHTML=`<h3 class="wh">Ищем «${esc(q)}» в мировой базе фильмов…</h3>`;
+  wT=setTimeout(async()=>{
+    let res;try{res=await wFetch(q)}catch(e){const b=box();if(b)b.innerHTML=`<p class="tiny">Мировая база сейчас не отвечает. Попробуйте ещё раз чуть позже.</p>`;return}
+    res=res.filter(x=>!have.has(norm(x.orig)+"|"+x.year)&&!(byId[x.id]&&byId[x.id]!==x&&!WORLD[x.id]));
+    if(ui.tab==="soon"||ui.tab==="all");else res=res.filter(x=>x.t===ui.tab);
+    res.forEach(x=>{if(!WORLD[x.id]||WORLD[x.id]!==x)byId[x.id]=x});
+    const b=box();if(!b)return;
+    b.innerHTML=res.length?`<h3 class="wh">Из мировой базы фильмов: ${res.length}</h3><p class="tiny">Описания из Википедии. Посмотреть бесплатно на сайте нельзя, но в карточке есть трейлер и где смотреть законно.</p><div class="grid">${res.map(x=>card(x)).join("")}</div>`:`<p class="tiny">В мировой базе по запросу «${esc(q)}» ничего не нашлось. Попробуйте написать название иначе или по-английски.</p>`;
+    savePC();
+  },450);
+}
+// запоминаем фильм из мировой базы, когда его открыли или положили на полку
+const keepWorld=id=>{const x=byId[id];if(!x||!x.wd)return;const {id:_i,...r}=x;WORLD[id]={id,...r};const k=Object.keys(WORLD);if(k.length>300)delete WORLD[k[0]];try{localStorage.setItem(WK,JSON.stringify(WORLD))}catch(e){}};
 
 // ===== настоящие постеры (Википедия; для видео с YouTube — кадр с официального канала) =====
 const PK="ko-posters-v1";let PC={};try{PC=JSON.parse(localStorage.getItem(PK)||"{}")||{}}catch(e){PC={}}
@@ -1025,6 +1097,7 @@ document.addEventListener("click",e=>{
 },true);
 document.addEventListener("click",e=>{
   const t=e.target.closest("button,a");if(!t)return;
+  if(t.id==="toWorld"){$("sug").style.display="none";const w=$("world")||$("catalog");w&&w.scrollIntoView({block:"start"});return}
   if(t.dataset.act==="watch"){watch(byId[t.dataset.id]);return}
   if(t.dataset.act){const id=t.dataset.id,a=t.dataset.act;toggle(st[a],id);if(a==="like"&&st.like.includes(id))st.dis=st.dis.filter(v=>v!==id);if(a==="dis"&&st.dis.includes(id))st.like=st.like.filter(v=>v!==id);save();drawDlg(byId[id]);renderRecs();renderMine();return}
   if(t.dataset.id&&t.tagName==="BUTTON"){open(t.dataset.id);return}
