@@ -41,6 +41,7 @@ nav a{display:inline-flex;gap:6px;align-items:center}
 .pw img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;opacity:0;transition:opacity .3s;z-index:1;background:var(--card)}
 .pw.hasimg img.real{opacity:1}
 .acct{display:inline-flex;gap:6px;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg2);font-weight:600;max-width:200px}
+.acct.on{border-color:#3ecf8e;box-shadow:0 0 0 2px #3ecf8e55}.acct .ini{display:none;width:26px;height:26px;border-radius:50%;background:#3ecf8e;color:#0b1a12;font-weight:800;place-items:center;font-size:14px}.acct.on .ini{display:grid}.acct.on .ic{display:none}
 .acct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #auth{width:min(440px,calc(100vw - 24px))}
 .ab{padding:28px 24px 24px}.ab h3{font-size:22px;margin:0 48px 8px 0}
@@ -152,7 +153,7 @@ footer p{margin:0 0 8px}
       <a href="#recs"><svg class="ic" data-i="spark"></svg><span>Для вас</span></a>
       <a href="#mine"><svg class="ic" data-i="mark"></svg><span>Моя полка</span></a>
     </nav>
-    <button class="acct" id="acct" aria-haspopup="dialog"><svg class="ic" data-i="user"></svg><span id="acctTxt">Войти</span></button>
+    <button class="acct" id="acct" aria-haspopup="dialog"><svg class="ic" data-i="user"></svg><b class="ini" id="acctIni" aria-hidden="true"></b><span id="acctTxt">Войти</span></button>
     <div class="sbox" role="search">
       <svg class="ic" data-i="search"></svg><input id="q" type="search" autocomplete="off" placeholder="Фильм, актёр, жанр…" aria-label="Поиск">
       <button class="x" id="qx" aria-label="Очистить"><svg class="ic" data-i="x"></svg></button>
@@ -955,6 +956,7 @@ async function initFB(){
   firebase.initializeApp(FIREBASE_CONFIG);
   fb={auth:firebase.auth(),db:firebase.firestore()};
   fb.auth.languageCode="ru";
+  fb.auth.getRedirectResult().then(r=>{if(r&&r.user)toastIn(r.user)}).catch(e=>{$("auth").showModal();amsg(errRu(e))});
   fb.auth.onAuthStateChanged(async u=>{
     user=u;drawAcct();
     if(u){pulling=true;try{const d=await fb.db.collection("users").doc(u.uid).get();mergeIn(d.exists?d.data():null)}catch(e){}pulling=false;
@@ -963,10 +965,12 @@ async function initFB(){
   });
   return fb;
 }
-const errRu=e=>({"auth/invalid-email":"Похоже, в почте ошибка.","auth/missing-password":"Введите пароль.","auth/weak-password":"Пароль слишком короткий: нужно не меньше 6 символов.","auth/email-already-in-use":"Такая почта уже зарегистрирована. Нажмите «Войти».","auth/invalid-credential":"Неверная почта или пароль.","auth/wrong-password":"Неверный пароль.","auth/user-not-found":"Такой почты нет. Нажмите «Зарегистрироваться».","auth/too-many-requests":"Слишком много попыток. Подождите немного.","auth/popup-closed-by-user":"Окно входа закрыто.","auth/network-request-failed":"Нет связи с интернетом.","auth/unauthorized-domain":"Этот адрес сайта не добавлен в настройки входа."}[e&&e.code]||"Не получилось. Попробуйте ещё раз.");
+const errRu=e=>({"auth/invalid-email":"Похоже, в почте ошибка.","auth/missing-password":"Введите пароль.","auth/weak-password":"Пароль слишком короткий: нужно не меньше 6 символов.","auth/email-already-in-use":"Такая почта уже зарегистрирована. Нажмите «Войти».","auth/invalid-credential":"Неверная почта или пароль.","auth/wrong-password":"Неверный пароль.","auth/user-not-found":"Такой почты нет. Нажмите «Зарегистрироваться».","auth/too-many-requests":"Слишком много попыток. Подождите немного.","auth/popup-closed-by-user":"Окно входа закрыто.","auth/network-request-failed":"Нет связи с интернетом.","auth/unauthorized-domain":"Этот адрес сайта не добавлен в настройки входа."}[e&&e.code]||("Не получилось. Попробуйте ещё раз."+(e&&e.code?" ("+e.code+")":"")));
+const toastIn=u=>{try{const d=document.createElement("div");d.textContent="Вы вошли: "+(u.email||u.displayName||"");d.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3ecf8e;color:#0b1a12;font-weight:700;padding:12px 18px;border-radius:14px;z-index:9999;max-width:90vw";document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}catch(e){}};
 const amsg=t=>{const m=$("aMsg");m.hidden=!t;m.textContent=t||""};
 function drawAcct(){
   $("acctTxt").textContent=user?(user.displayName||user.email||"Аккаунт"):"Войти";
+  $("acct").classList.toggle("on",!!user);$("acctIni").textContent=user?((user.displayName||user.email||"?").trim()[0]||"?").toUpperCase():"";
   $("aOut").hidden=!!user;$("aIn").hidden=!user;
   if(user)$("aWho").textContent=user.email||user.displayName||"";
 }
@@ -978,7 +982,7 @@ async function openAuth(){
 $("acct").addEventListener("click",openAuth);
 $("ax").addEventListener("click",()=>$("auth").close());
 $("auth").addEventListener("click",e=>{if(e.target===$("auth"))$("auth").close()});
-$("aGoogle").addEventListener("click",async()=>{if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());$("auth").close()}catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){fb.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider())}else amsg(errRu(e))}});
+$("aGoogle").addEventListener("click",async()=>{if(!await initFB().catch(()=>null))return;amsg("");try{const r=await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());$("auth").close();toastIn(r.user)}catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){fb.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider())}else amsg(errRu(e))}});
 $("aForm").addEventListener("submit",async e=>{e.preventDefault();if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.signInWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";$("auth").close()}catch(er){amsg(errRu(er))}});
 $("aReg").addEventListener("click",async()=>{if(!$("aForm").reportValidity())return;if(!await initFB().catch(()=>null))return;amsg("");try{await fb.auth.createUserWithEmailAndPassword($("aEmail").value.trim(),$("aPass").value);$("aPass").value="";amsg("Готово! Аккаунт создан, вы вошли.");drawAcct()}catch(er){amsg(errRu(er))}});
 $("aForgot").addEventListener("click",async()=>{const em=$("aEmail").value.trim();if(!em){amsg("Введите почту, и мы пришлём ссылку для нового пароля.");return}if(!await initFB().catch(()=>null))return;try{await fb.auth.sendPasswordResetEmail(em);amsg("Письмо со ссылкой отправлено на "+em+".")}catch(er){amsg(errRu(er))}});
