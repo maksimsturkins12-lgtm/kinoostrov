@@ -816,12 +816,12 @@ const NONRU=new Set(["eRsGyueVLvQ", "R6MlUcmOul8", "Y-rmzh0PI3c", "_cMxraX_5RE",
 const lang=x=>!x.w?"":(isYT(x)?(NONRU.has(vid(x))?"other":"ru"):"other");
 const vid=x=>x.w.replace(/^yt:/,"");
 const pageUrl=x=>isYT(x)?"https://www.youtube.com/watch?v="+encodeURIComponent(vid(x)):"https://archive.org/details/"+encodeURIComponent(x.w);
-const embedUrl=x=>isYT(x)?"https://www.youtube-nocookie.com/embed/"+encodeURIComponent(vid(x))+"?rel=0":"https://archive.org/embed/"+encodeURIComponent(x.w);
+const embedUrl=x=>isYT(x)?"https://www.youtube-nocookie.com/embed/"+encodeURIComponent(vid(x))+"?rel=0&autoplay=1&playsinline=1&iv_load_policy=3&hl=ru&cc_load_policy=0":"https://archive.org/embed/"+encodeURIComponent(x.w)+"?autoplay=1";
 const canEmbed=/github\.io$/.test(location.hostname);
 function watch(x){
   const el=$("pl");if(!el)return;
   const url=pageUrl(x);
-  if(canEmbed){setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<iframe class="player" src="${embedUrl(x)}" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" title="${esc(x.title)}"></iframe>`}
+  if(canEmbed){setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<iframe class="player" src="${embedUrl(x)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" title="${esc(x.title)}"></iframe>`}
   else{el.scrollIntoView&&setTimeout(()=>el.scrollIntoView({block:"nearest"}),0);el.innerHTML=`<div class="note">В этом предпросмотре встроенный плеер не работает. Когда сайт будет в интернете, фильм пойдёт прямо здесь. А пока: <a class="btn" style="margin-top:8px" href="${url}" target="_blank" rel="noopener">${ic("ext")}Открыть фильм</a></div>`}
 }
 // ===== события =====
