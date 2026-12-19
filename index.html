@@ -36,6 +36,7 @@ nav a{display:inline-flex;gap:6px;align-items:center}
 .sbox>svg.ic{position:absolute;left:14px;top:13px;color:var(--mute);pointer-events:none}
 .player{aspect-ratio:16/9;width:100%;border:0;border-radius:12px;background:#000;margin:12px 0;display:block}
 .free{position:absolute;left:8px;top:8px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;border-radius:12px;padding:2px 8px;display:flex;gap:4px;align-items:center}
+.free.no{background:rgba(20,16,22,.82);color:#cfc6cf;font-weight:700;border:1px solid rgba(255,255,255,.15)}
 .free svg.ic{width:12px;height:12px;fill:#fff;stroke:none}
 .pw{position:relative;display:block}
 .pw img.real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;opacity:0;transition:opacity .3s;z-index:1;background:var(--card)}
@@ -197,7 +198,7 @@ footer p{margin:0 0 8px}
 <section class="band" id="free" style="padding-top:0">
   <div class="wrap">
     <div class="head">
-      <div><h2>Смотреть бесплатно</h2><p>Сотни советских фильмов и мультфильмов на русском, которые студии «Мосфильм», «Союзмультфильм» и другие сами выложили бесплатно, а также старое кино и свободные мультфильмы. Всё законно.</p></div>
+      <div><h2>Можно смотреть</h2><p>Сотни советских фильмов и мультфильмов на русском, которые студии «Мосфильм», «Союзмультфильм» и другие сами выложили бесплатно, а также старое кино и свободные мультфильмы. Всё законно.</p></div>
       <div class="arrows"><button data-r="freeRow" data-d="-1" aria-label="Назад"><svg class="ic" data-i="left"></svg></button><button data-r="freeRow" data-d="1" aria-label="Вперёд"><svg class="ic" data-i="right"></svg></button></div>
     </div>
     <div class="row" id="freeRow"></div>
@@ -243,7 +244,7 @@ footer p{margin:0 0 8px}
   <div class="wrap">
     <div>
       <p><b style="color:var(--ink)">Киноостров</b> — каталог кино без рекламы. Это первая версия сайта.</p>
-      <p>Смотреть прямо здесь можно только фильмы из раздела «Смотреть бесплатно»: их выложили сами правообладатели на официальных каналах YouTube, или они в общественном достоянии и под свободной лицензией (Internet Archive). Для остальных нужны права, поэтому у них есть трейлер и ссылка на JustWatch, где видно, в каком легальном сервисе фильм идёт в вашей стране.</p>
+      <p>Смотреть прямо здесь можно только фильмы из раздела «Можно смотреть»: их выложили сами правообладатели на официальных каналах YouTube, или они в общественном достоянии и под свободной лицензией (Internet Archive). Для остальных нужны права, поэтому у них есть трейлер и ссылка на JustWatch, где видно, в каком легальном сервисе фильм идёт в вашей стране.</p>
     </div>
     <div>
       <p>Постеры загружаются из Википедии, кадры бесплатных фильмов — с официальных каналов студий. Если постера нет, сайт рисует свою афишу.</p>
@@ -749,7 +750,7 @@ function art(x,W,H,withTitle){
 
 // ===== карточки =====
 const sub=x=>`${T1[x.t]} · ${x.year}`;
-const card=(x,why)=>`<button class="card" data-id="${x.id}"><span class="pw" data-p="${x.id}">${art(x,200,300)}${prog[x.id]&&prog[x.id].d?`<span class="bar"><i style="width:${Math.min(100,Math.round(prog[x.id].t/prog[x.id].d*100))}%"></i></span>`:""}${x.w?`<span class="free">${ic("play")}${lang(x)==="ru"?"Бесплатно · RU":"Бесплатно"}</span>`:""}</span><b>${esc(x.title)}</b><small>${sub(x)}</small>${why?`<span class="why">${esc(why)}</span>`:""}</button>`;
+const card=(x,why)=>`<button class="card" data-id="${x.id}"><span class="pw" data-p="${x.id}">${art(x,200,300)}${prog[x.id]&&prog[x.id].d?`<span class="bar"><i style="width:${Math.min(100,Math.round(prog[x.id].t/prog[x.id].d*100))}%"></i></span>`:""}${x.w?`<span class="free">${ic("play")}Смотреть</span>`:`<span class="free no">Нельзя посмотреть</span>`}</span><b>${esc(x.title)}</b><small>${sub(x)}</small>${why?`<span class="why">${esc(why)}</span>`:""}</button>`;
 
 // ===== главный экран =====
 const heroIds=["m48","m49","m7","m33","m12","m26","m47"];let hi=0,heroTimer;
@@ -1138,7 +1139,7 @@ function start(d){
   if(d&&d.ui)ui={...ui,...d.ui};
   $("q").value=ui.q;$("fg").value=ui.g;$("fd").value=ui.d;$("fa").value=ui.a;$("fs").value=ui.s;
   hero(0);autoHero();
-  $("freeRow").innerHTML=items.filter(x=>x.w).sort((a,b)=>(lang(b)==="ru")-(lang(a)==="ru")||b.pop-a.pop).slice(0,24).map(x=>card(x)).join("")+`<button class="btn g" style="align-self:center;flex:none" data-tab="free" id="allFree">Все бесплатные (${items.filter(x=>x.w).length})</button>`;
+  $("freeRow").innerHTML=items.filter(x=>x.w).sort((a,b)=>(lang(b)==="ru")-(lang(a)==="ru")||b.pop-a.pop).slice(0,24).map(x=>card(x)).join("")+`<button class="btn g" style="align-self:center;flex:none" data-tab="free" id="allFree">Всё, что можно смотреть (${items.filter(x=>x.w).length})</button>`;
   $("popRow").innerHTML=[...items].filter(x=>!x.w&&x.year>=2025).sort((a,b)=>b.pop-a.pop).slice(0,14).map(x=>card(x)).join("");
   renderTabs();renderGrid();renderRecs();renderMine();renderCont();
   $("qx").style.display=ui.q?"block":"none";
